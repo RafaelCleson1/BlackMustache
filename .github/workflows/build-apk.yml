@@ -1,0 +1,68 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: "Build mode"
+        required: true
+        default: "debug"
+        type: choice
+        options:
+          - debug
+          - release
+
+jobs:
+  build-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+
+      - name: Create .env
+        shell: bash
+        run: |
+          if [ -n "${{ secrets.SUPABASE_URL }}" ] && [ -n "${{ secrets.SUPABASE_ANON_KEY }}" ]; then
+            cat > .env <<EOF
+          SUPABASE_URL=${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+          EOF
+            echo "Created .env from GitHub secrets."
+          elif [ -f .env.example ]; then
+            cp .env.example .env
+            echo "Created .env from .env.example (demo/placeholder mode)."
+          else
+            cat > .env <<EOF
+          SUPABASE_URL=https://SEU-PROJETO.supabase.co
+          SUPABASE_ANON_KEY=SUA_PUBLISHABLE_KEY_AQUI
+          EOF
+            echo "Created placeholder .env."
+          fi
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      - name: Build APK
+        run: flutter build apk --${{ inputs.build_mode }}
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: black-mustache-${{ inputs.build_mode }}-apk
+          path: build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
