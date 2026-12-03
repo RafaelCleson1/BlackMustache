@@ -62,6 +62,15 @@ jobs:
       - name: Flutter pub get
         run: flutter pub get
 
+      - name: Configure Android local.properties
+        shell: bash
+        run: |
+          FLUTTER_SDK="${FLUTTER_ROOT:-$(dirname "$(dirname "$(which flutter)")")}"
+          cat > android/local.properties <<EOF
+          flutter.sdk=$FLUTTER_SDK
+          EOF
+          echo "Wrote android/local.properties with flutter.sdk=$FLUTTER_SDK"
+
       - name: Generate Gradle wrapper
         working-directory: android
         run: gradle wrapper
